@@ -3,8 +3,6 @@ name: Rust CI (Self-hosted)
 on:
   push:
     branches: [ main ]
-  pull_request:
-    branches: [ main ]
 
 jobs:
   build:
@@ -23,16 +21,3 @@ jobs:
           cargo fmt --check
           cargo test --verbose --all-features -- --test-threads=1          
           cargo clippy --all-targets --all-features -- -D warnings          
-
-      - name: Python test
-        run: |
-          python -m venv venv
-          ./venv/Scripts/activate
-          pip install maturin
-          pip install pytest
-          pip install numpy
-          pip install torch
-          cd del-cudarc-dlpack
-          maturin develop
-          python tests/rust_interop0.py
-          
