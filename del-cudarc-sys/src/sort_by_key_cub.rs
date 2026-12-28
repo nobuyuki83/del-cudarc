@@ -176,26 +176,43 @@ pub fn sort_by_key_u32_u32(
     )
 }
 
+type FncSortSafe<K> = fn(
+    cu::CUstream,
+    &CuVec<K>,
+    &CuVec<K>,
+    &CuVec<u32>,
+    &CuVec<u32>,
+    Range<u32>,
+    &mut Workspace,
+) -> Result<(), String>;
+
+/// Sort by all the bits of the key, and write the result back to the input
+pub(crate) fn sort_inplace<K>(
+    fnc: FncSortSafe<K>,
+    stream: cu::CUstream,
+    keys: &CuVec<K>,
+    vals: &CuVec<u32>,
+) -> Result<(), String> {
+    let n = keys.n;
+    let keys_out = CuVec::<K>::with_capacity(n)?;
+    let vals_out = CuVec::<u32>::with_capacity(n)?;
+    let bits = 0..8 * size_of::<K>() as u32;
+    let mut ws = Workspace::new();
+    fnc(stream, keys, &keys_out, vals, &vals_out, bits, &mut ws)?;
+    crate::memcpy_d2d_32(keys.dptr, keys_out.dptr, n * size_of::<K>() / 4, stream)?;
+    crate::memcpy_d2d_32(vals.dptr, vals_out.dptr, n, stream)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use rand::RngExt;
     use rand_chacha::rand_core::SeedableRng;
 
-    type FncSafe<K> = fn(
-        cu::CUstream,
-        &CuVec<K>,
-        &CuVec<K>,
-        &CuVec<u32>,
-        &CuVec<u32>,
-        Range<u32>,
-        &mut Workspace,
-    ) -> Result<(), String>;
-
     /// compare with the stable sort on CPU
     fn check<K: Copy + PartialEq + std::fmt::Debug>(
         stream: cu::CUstream,
-        fnc: FncSafe<K>,
+        fnc: FncSortSafe<K>,
         keys: &[K],
         bits: Range<u32>,
         to_u64: impl Fn(K) -> u64,

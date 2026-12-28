@@ -33,7 +33,7 @@ pub fn sort_u32_by_u32_key(
     keys: &CuVec<u32>,
     vals: &CuVec<u32>,
 ) -> Result<(), String> {
-    crate::sort_by_key_u32::radix_sort_by_key_u32(stream, keys, vals).map_err(|e| format!("{e:?}"))
+    crate::sort_by_key_u32::radix_sort_by_key_u32(stream, keys, vals)
 }
 
 #[test]

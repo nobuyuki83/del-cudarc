@@ -1,122 +1,31 @@
 use crate::{CuVec, cu};
 
-// An attempt at the gpu radix sort variant described in this paper:
-// https://vgc.poly.edu/~csilva/papers/cgf.pdf
+/// Sort `keys` in the ascending order in place, and reorder `vals` in the same way.
+/// The sort is stable. To avoid the allocation at every call,
+/// use [`crate::sort_by_key_cub::sort_by_key_u64_u32`] instead.
 pub fn radix_sort_by_key_u64(
     stream: cu::CUstream,
-    d_in: &CuVec<u64>,
-    d_idx_in: &CuVec<u32>,
-) -> Result<(), cudarc::driver::DriverError> {
-    if d_in.n == 0 {
-        return Ok(());
-    }
-    let d_in_len = d_in.n as u32;
-    const MAX_BLOCK_SZ: u32 = 128;
-    let block_sz: u32 = MAX_BLOCK_SZ;
-    let max_elems_per_block = block_sz;
-    let grid_sz: u32 = {
-        let mut grid_sz = d_in_len / max_elems_per_block;
-        // Take advantage of the fact that integer division drops the decimals
-        if !d_in_len.is_multiple_of(max_elems_per_block) {
-            grid_sz += 1;
-        }
-        grid_sz
-    };
-    let d_out = CuVec::<u64>::alloc_zeros(d_in.n, stream).unwrap();
-    let d_prefix_sums = CuVec::<u32>::alloc_zeros(d_in.n, stream).unwrap();
-    let d_idx_out = CuVec::<u32>::alloc_zeros(d_in.n, stream).unwrap();
-    //
-    let d_block_sums_len = 4 * grid_sz; // 4-way split
-    let d_block_sums = CuVec::<u32>::alloc_zeros(d_block_sums_len as usize, stream).unwrap();
-    let d_scan_block_sums = CuVec::<u32>::with_capacity(d_block_sums.n).unwrap();
-
-    // shared memory consists of 3 arrays the size of the block-wise input
-    //  and 2 arrays the size of n in the current n-way split (4)
-    let s_data_len = max_elems_per_block;
-    let s_mask_out_len = max_elems_per_block + 1;
-    let s_merged_scan_mask_out_len = max_elems_per_block;
-    let s_mask_out_sums_len = 4; // 4-way split
-    let s_scan_mask_out_sums_len = 4;
-    let shmem_sz = s_data_len * 2
-        + s_mask_out_len
-        + s_merged_scan_mask_out_len
-        + s_mask_out_sums_len
-        + s_scan_mask_out_sums_len;
-
-    // for every 2 bits from LSB to MSB:
-    //  block-wise radix sort (write blocks back to global memory)
-    for shift_width in (0..=62).step_by(2) {
-        {
-            let cfg = crate::LaunchConfig {
-                grid_dim: (grid_sz, 1, 1),
-                block_dim: (block_sz, 1, 1),
-                shared_mem_bytes: shmem_sz * (u32::BITS / 8),
-            };
-            let d_in_len = d_in.n as u32;
-            //
-            let func = crate::cache_func::get_function_cached(
-                "del_cudarc::sort_by_key_u64",
-                del_cudarc_kernels::get("sort_by_key_u64").unwrap(),
-                "gpu_radix_sort_local",
-            )
-            .unwrap();
-            {
-                let mut builder = crate::Builder::new(stream);
-                builder.arg_dptr(d_out.dptr);
-                builder.arg_dptr(d_prefix_sums.dptr);
-                builder.arg_dptr(d_block_sums.dptr);
-                builder.arg_u32(shift_width);
-                builder.arg_dptr(d_in.dptr);
-                builder.arg_u32(d_in_len);
-                builder.arg_u32(max_elems_per_block);
-                builder.arg_dptr(d_idx_in.dptr);
-                builder.arg_dptr(d_idx_out.dptr);
-                builder.launch_kernel(func, cfg).unwrap();
-            }
-        }
-
-        // scan global block sum array
-        crate::cumsum::exclusive_scan(stream, &d_block_sums, &d_scan_block_sums);
-
-        {
-            let d_in_len = d_in.n as u32;
-            let cfg = crate::LaunchConfig {
-                grid_dim: (grid_sz, 1, 1),
-                block_dim: (block_sz, 1, 1),
-                shared_mem_bytes: 0,
-            };
-            let func = crate::cache_func::get_function_cached(
-                "del_cudarc::sort_by_key_u64",
-                del_cudarc_kernels::get("sort_by_key_u64").unwrap(),
-                "gpu_glbl_shuffle",
-            )
-            .unwrap();
-            let mut builder = crate::Builder::new(stream);
-            builder.arg_dptr(d_in.dptr);
-            builder.arg_dptr(d_out.dptr);
-            builder.arg_dptr(d_scan_block_sums.dptr);
-            builder.arg_dptr(d_prefix_sums.dptr);
-            builder.arg_u32(shift_width);
-            builder.arg_u32(d_in_len);
-            builder.arg_u32(max_elems_per_block);
-            builder.arg_dptr(d_idx_out.dptr);
-            builder.arg_dptr(d_idx_in.dptr);
-            builder.launch_kernel(func, cfg).unwrap();
-        }
-    }
-    Ok(())
+    keys: &CuVec<u64>,
+    vals: &CuVec<u32>,
+) -> Result<(), String> {
+    crate::sort_by_key_cub::sort_inplace(
+        crate::sort_by_key_cub::sort_by_key_u64_u32,
+        stream,
+        keys,
+        vals,
+    )
 }
 
 pub fn radix_sort_by_key_u64_u32(
     stream: cu::CUstream,
     keys: &CuVec<u64>,
     vals: &CuVec<u32>,
-) -> Result<(), cudarc::driver::DriverError> {
+) -> Result<(), String> {
     radix_sort_by_key_u64(stream, keys, vals)
 }
 
 #[test]
-fn test_u64() -> Result<(), cudarc::driver::DriverError> {
+fn test_u64() -> Result<(), String> {
     crate::cache_func::clear();
     let (dev, _ctx) = crate::init_cuda_and_make_context(0).unwrap();
     let ns = [

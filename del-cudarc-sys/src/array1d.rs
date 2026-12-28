@@ -128,8 +128,7 @@ fn test_permute() {
 }
 
 pub fn sort_u64_inplace(stream: cu::CUstream, vals: &CuVec<u64>) {
-    let dummy = CuVec::<u32>::with_capacity(vals.n).unwrap();
-    crate::sort_by_key_u64::radix_sort_by_key_u64(stream, vals, &dummy).unwrap();
+    crate::sort::sort_u64_inplace(stream, vals);
 }
 
 #[test]
@@ -141,7 +140,7 @@ fn test_sort_u64_inplace() {
         let vals_gpu = CuVec::from_slice(&[3u64, 1, 5, 4, 100, 53, 3]).unwrap();
         sort_u64_inplace(stream, &vals_gpu);
         let vals_cpu = vals_gpu.copy_to_host().unwrap();
-        dbg!(&vals_cpu);
+        assert_eq!(vals_cpu, [1, 3, 3, 4, 5, 53, 100]);
         cuda_check!(cu::cuStreamDestroy_v2(stream)).unwrap();
     }
     cuda_check!(cu::cuDevicePrimaryCtxRelease_v2(dev)).unwrap();
