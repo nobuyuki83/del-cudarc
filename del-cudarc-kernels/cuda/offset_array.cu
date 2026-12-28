@@ -41,7 +41,7 @@ void inverse_map(
     if( jdx > num_jdx ){ return; }
     // -----
     if( num_idx  == 0 ){
-      jdx2idx_offset[0] = 0;
+      jdx2idx_offset[jdx] = 0;
       return;
     }
     uint32_t idx0 = 0;

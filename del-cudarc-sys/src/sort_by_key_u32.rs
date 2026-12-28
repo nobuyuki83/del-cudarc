@@ -7,6 +7,9 @@ pub fn radix_sort_by_key_u32(
     d_in: &CuVec<u32>,
     d_idx_in: &CuVec<u32>,
 ) -> Result<(), cudarc::driver::DriverError> {
+    if d_in.n == 0 {
+        return Ok(());
+    }
     let d_in_len = d_in.n as u32;
     const MAX_BLOCK_SZ: u32 = 128;
     let block_sz: u32 = MAX_BLOCK_SZ;

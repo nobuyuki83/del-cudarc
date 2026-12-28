@@ -14,6 +14,9 @@ pub fn sort_u64_by_u32_key(
     keys: &CuVec<u64>,
     vals: &CuVec<u32>,
 ) -> Result<(), String> {
+    if keys.n == 0 {
+        return Ok(());
+    }
     unsafe {
         thrust_sort_by_key_u64_u32(
             keys.dptr as usize as *mut u64,

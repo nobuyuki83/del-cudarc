@@ -49,6 +49,9 @@ fn test_has_duplicate() {
 pub fn unique(stream: cu::CUstream, idx2val: &CuVec<u32>, idx2jdx: &CuVec<u32>) {
     let num_idx = idx2val.n;
     assert_eq!(idx2jdx.n, num_idx);
+    if num_idx == 0 {
+        return;
+    }
     let idx2isdiff = CuVec::<u32>::with_capacity(num_idx).unwrap();
     {
         let func = crate::cache_func::get_function_cached(

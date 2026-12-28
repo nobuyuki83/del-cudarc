@@ -106,9 +106,9 @@ impl<T> CuVec<T> {
         }
     }
 
+    /// If `n` is zero, no memory is allocated and `dptr` is null
     pub fn with_capacity(n: usize) -> Result<Self, String> {
-        let mut dptr: cu::CUdeviceptr = 0;
-        cuda_check!(cu::cuMemAlloc_v2(&mut dptr, n * size_of::<T>()))?;
+        let dptr = malloc_device::<T>(n)?;
         Ok(Self {
             dptr,
             n,
@@ -118,21 +118,16 @@ impl<T> CuVec<T> {
     }
 
     pub fn from_slice(s: &[T]) -> Result<Self, String> {
-        let n = s.len();
-        let mut dptr: cu::CUdeviceptr = 0;
+        let a = Self::with_capacity(s.len())?;
         let bytes = size_of_val(s);
-        cuda_check!(cu::cuMemAlloc_v2(&mut dptr, bytes))?;
-        cuda_check!(cu::cuMemcpyHtoD_v2(
-            dptr,
-            s.as_ptr() as *const std::ffi::c_void,
-            bytes,
-        ))?;
-        Ok(Self {
-            dptr,
-            n,
-            is_free_at_drop: true,
-            phantom: PhantomData,
-        })
+        if bytes > 0 {
+            cuda_check!(cu::cuMemcpyHtoD_v2(
+                a.dptr,
+                s.as_ptr() as *const std::ffi::c_void,
+                bytes,
+            ))?;
+        }
+        Ok(a)
     }
 
     pub fn alloc_zeros(n: usize, stream: cu::CUstream) -> Result<Self, String> {
@@ -152,6 +147,9 @@ impl<T> CuVec<T> {
 
     #[allow(clippy::not_unsafe_ptr_arg_deref)]
     pub fn set_zeros(&self, stream: cu::CUstream) -> Result<(), String> {
+        if self.n * size_of::<T>() == 0 {
+            return Ok(());
+        }
         cuda_check!(cu::cuMemsetD8Async(
             self.dptr,
             0u8,
@@ -162,40 +160,57 @@ impl<T> CuVec<T> {
         Ok(())
     }
 
-    pub fn copy_to_host(&self) -> Result<Vec<T>, String> {
+    pub fn copy_to_host(&self) -> Result<Vec<T>, String>
+    where
+        T: Copy,
+    {
         let mut v: Vec<T> = Vec::with_capacity(self.n);
-        cuda_check!(cu::cuMemcpyDtoH_v2(
-            v.as_mut_ptr() as *mut std::ffi::c_void,
-            self.dptr,
-            self.n * size_of::<T>(),
-        ))?;
+        let bytes = self.n * size_of::<T>();
+        if bytes > 0 {
+            cuda_check!(cu::cuMemcpyDtoH_v2(
+                v.as_mut_ptr() as *mut std::ffi::c_void,
+                self.dptr,
+                bytes,
+            ))?;
+        }
         unsafe { v.set_len(self.n) };
         Ok(v)
     }
 
-    pub fn last(&self) -> Result<u32, String> {
+    /// The last element. It is an error if the array is empty
+    pub fn last(&self) -> Result<T, String>
+    where
+        T: Copy,
+    {
+        if self.n == 0 {
+            return Err("the array is empty".to_string());
+        }
         let dptr0 = self.dptr + ((self.n - 1) * size_of::<T>()) as u64;
-        let mut last = 0u32;
+        let mut last = std::mem::MaybeUninit::<T>::uninit();
         cuda_check!(cu::cuMemcpyDtoH_v2(
-            (&mut last as *mut u32) as *mut std::ffi::c_void,
+            last.as_mut_ptr() as *mut std::ffi::c_void,
             dptr0,
             size_of::<T>(),
         ))?;
-        Ok(last)
+        Ok(unsafe { last.assume_init() })
     }
 }
 
 impl<T> Drop for CuVec<T> {
     fn drop(&mut self) {
-        if self.is_free_at_drop {
-            assert_ne!(self.dptr, 0);
+        // "dptr" is null for the empty array
+        if self.is_free_at_drop && self.dptr != 0 {
             cuda_check!(cu::cuMemFree_v2(self.dptr)).unwrap();
             self.dptr = 0;
         }
     }
 }
 
+/// Returns null if the size is zero, because `cuMemAlloc` does not accept it
 pub fn malloc_device<T>(n: usize) -> Result<cu::CUdeviceptr, String> {
+    if n * size_of::<T>() == 0 {
+        return Ok(0);
+    }
     let mut dptr: cu::CUdeviceptr = 0;
     cuda_check!(cu::cuMemAlloc_v2(&mut dptr, n * size_of::<T>()))?;
     Ok(dptr)
@@ -207,6 +222,9 @@ pub fn memset_zeros_32(
     n: usize,
     stream: cu::CUstream,
 ) -> Result<(), String> {
+    if n == 0 {
+        return Ok(());
+    }
     cuda_check!(cu::cuMemsetD8Async(dptr, 0u8, n * 4, stream))?;
     cuda_check!(cu::cuStreamSynchronize(stream))?;
     Ok(())
@@ -219,6 +237,9 @@ pub fn memcpy_d2d_32(
     n: usize,
     stream: cu::CUstream,
 ) -> Result<(), String> {
+    if n == 0 {
+        return Ok(());
+    }
     // ---- Device→Device コピー（非同期）----
     cuda_check!(cu::cuMemcpyDtoDAsync_v2(d_dst, d_src, n * 4, stream))?;
     // 必要に応じて同期
@@ -229,10 +250,11 @@ pub fn memcpy_d2d_32(
 pub struct Builder {
     pub cu_stream: cu::CUstream,
     pub args: Vec<*mut std::ffi::c_void>,
-    pub vec_u32: Vec<u32>,
-    pub vec_f32: Vec<f32>,
-    pub vec_u8: Vec<u8>,
-    pub vec_dptr: Vec<Box<cu::CUdeviceptr>>, // to get stable pointer to the CUdeviceptr
+    // "args" points to the values below. They are boxed so that their addresses are stable
+    pub vec_u32: Vec<Box<u32>>,
+    pub vec_f32: Vec<Box<f32>>,
+    pub vec_u8: Vec<Box<u8>>,
+    pub vec_dptr: Vec<Box<cu::CUdeviceptr>>,
 }
 
 impl Builder {
@@ -261,25 +283,25 @@ impl Builder {
     }
 
     pub fn arg_u32(&mut self, val: u32) {
-        self.vec_u32.push(val);
-        let val_ref = self.vec_u32.last().unwrap();
-        let ptr = (val_ref as *const _) as *mut std::ffi::c_void;
+        let mut slot = Box::new(val); // put the value on the heap (the address won't change)
+        let ptr = (&mut *slot as *mut u32) as *mut std::ffi::c_void;
         self.args.push(ptr);
+        self.vec_u32.push(slot);
     }
 
     pub fn arg_f32(&mut self, val: f32) {
-        self.vec_f32.push(val);
-        let val_ref = self.vec_f32.last().unwrap();
-        let ptr = (val_ref as *const _) as *mut std::ffi::c_void;
+        let mut slot = Box::new(val); // put the value on the heap (the address won't change)
+        let ptr = (&mut *slot as *mut f32) as *mut std::ffi::c_void;
         self.args.push(ptr);
+        self.vec_f32.push(slot);
     }
 
     pub fn arg_bool(&mut self, val: bool) {
         assert_eq!(size_of::<bool>(), 1);
-        self.vec_u8.push(val as u8);
-        let val_ref = self.vec_u8.last().unwrap();
-        let ptr = (val_ref as *const _) as *mut std::ffi::c_void;
+        let mut slot = Box::new(val as u8); // put the value on the heap (the address won't change)
+        let ptr = (&mut *slot as *mut u8) as *mut std::ffi::c_void;
         self.args.push(ptr);
+        self.vec_u8.push(slot);
     }
 
     /// # Safety

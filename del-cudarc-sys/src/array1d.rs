@@ -58,7 +58,9 @@ pub fn shift_array_right(stream: cu::CUstream, din: &CuVec<u32>) -> CuVec<u32> {
             )
             .unwrap();
     }
-    cuda_check!(cu::cuMemsetD32_v2(dout.dptr, 0, 1)).unwrap();
+    if dout.n > 0 {
+        cuda_check!(cu::cuMemsetD32_v2(dout.dptr, 0, 1)).unwrap();
+    }
     dout
 }
 

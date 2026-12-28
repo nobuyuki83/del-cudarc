@@ -5,6 +5,9 @@ unsafe extern "C" {
 }
 
 pub fn sort_u64_inplace(stream: cu::CUstream, vals: &CuVec<u64>) {
+    if vals.n == 0 {
+        return;
+    }
     unsafe {
         thrust_sort_u64_inplace(
             vals.dptr as usize as *mut u64,
