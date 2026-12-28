@@ -23,6 +23,8 @@ fn main() {
     };
 
     let cuda_dir = manifest_dir.join("cuda");
+    // rebuild also when a file is added to the directory
+    println!("cargo:rerun-if-changed={}", cuda_dir.display());
     let mut cu_files = Vec::<PathBuf>::new();
     for entry in fs::read_dir(&cuda_dir).expect("failed to read cuda dir") {
         let entry = entry.unwrap();

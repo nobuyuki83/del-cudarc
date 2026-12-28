@@ -7,6 +7,7 @@ pub mod cumsum;
 pub mod cache_func;
 pub mod offset_array;
 pub mod sort;
+pub mod sort_by_key_cub;
 pub mod sort_by_key_thrust;
 pub mod sort_by_key_u32;
 pub mod sort_by_key_u64;
