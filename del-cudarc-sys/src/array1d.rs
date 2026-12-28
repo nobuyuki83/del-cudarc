@@ -38,10 +38,6 @@ fn test_set_consecutive_sequence() {
 }
 
 pub fn shift_array_right(stream: cu::CUstream, din: &CuVec<u32>) -> CuVec<u32> {
-    /*
-    let (func, _mdl) =
-        crate::load_function_in_module(del_cudarc_kernel::ARRAY1D, "shift_array_right").unwrap();
-    */
     //let func = crate::load_get_function("array1d", "shift_array_right").unwrap();
     let func = crate::cache_func::get_function_cached(
         "del_cudarc::array1d",

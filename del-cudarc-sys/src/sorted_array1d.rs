@@ -4,11 +4,6 @@ use crate::{CuVec, LaunchConfig, cu};
 use crate::cuda_check;
 
 pub fn has_duplicates(stream: cu::CUstream, vals: &CuVec<u32>) -> bool {
-    /*
-    let (func, _mdl) =
-        crate::load_function_in_module(del_cudarc_kernel::SORTED_ARRAY1D, "has_duplicates")
-            .unwrap();
-     */
     // let func = crate::load_get_function("sorted_array1d", "has_duplicates").unwrap();
     let func = crate::cache_func::get_function_cached(
         "del_cudarc::sorted_array1d",

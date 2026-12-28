@@ -370,10 +370,6 @@ pub fn get_ptx_compiler_version() -> (i32, i32, i32) {
     let stream = crate::create_stream_in_current_context().unwrap();
     let a = {
         let func = load_get_function("util", "get_version").unwrap();
-        /*
-        let (func, _mdl) =
-            crate::load_function_in_module(del_cudarc_kernel::UTIL, "get_version").unwrap();
-         */
         let a = CuVec::<i32>::with_capacity(3).unwrap();
         let mut builder = crate::Builder::new(stream);
         builder.arg_dptr(a.dptr);
