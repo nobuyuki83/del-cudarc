@@ -3,7 +3,7 @@ use crate::{CuVec, LaunchConfig, cu, cuda_check};
 pub fn set_consecutive_sequence(stream: cu::CUstream, din: &CuVec<u32>) {
     let func = crate::cache_func::get_function_cached(
         "del_cudarc::array1d",
-        del_cudarc_kernels::get("array1d").unwrap(),
+        crate::kernels::get("array1d").unwrap(),
         "set_consecutive_sequence",
     )
     .unwrap();
@@ -41,7 +41,7 @@ pub fn shift_array_right(stream: cu::CUstream, din: &CuVec<u32>) -> CuVec<u32> {
     //let func = crate::load_get_function("array1d", "shift_array_right").unwrap();
     let func = crate::cache_func::get_function_cached(
         "del_cudarc::array1d",
-        del_cudarc_kernels::get("array1d").unwrap(),
+        crate::kernels::get("array1d").unwrap(),
         "shift_array_right",
     )
     .unwrap();
@@ -94,7 +94,7 @@ pub fn permute(
     assert!(new2old.n >= num_new); // inequality in case for new2old is an array of offset
     let func = crate::cache_func::get_function_cached(
         "del_cudarc::array1d",
-        del_cudarc_kernels::get("array1d").unwrap(),
+        crate::kernels::get("array1d").unwrap(),
         "permute",
     )
     .unwrap();
@@ -150,7 +150,7 @@ pub fn fill_f32(stream: cu::CUstream, elem2val: &CuVec<f32>, val: f32) {
     let num_elem = elem2val.n;
     let func = crate::cache_func::get_function_cached(
         "del_cudarc::array1d",
-        del_cudarc_kernels::get("array1d").unwrap(),
+        crate::kernels::get("array1d").unwrap(),
         "fill_f32",
     )
     .unwrap();
@@ -180,7 +180,7 @@ pub fn compaction_u32(
     let jdx2val = CuVec::<u32>::alloc_zeros(num_jdx as usize * num_dim, stream).unwrap();
     let func = crate::cache_func::get_function_cached(
         "del_cudarc::array1d",
-        del_cudarc_kernels::get("array1d").unwrap(),
+        crate::kernels::get("array1d").unwrap(),
         "compaction_u32",
     )
     .unwrap();

@@ -7,7 +7,7 @@ pub fn has_duplicates(stream: cu::CUstream, vals: &CuVec<u32>) -> bool {
     // let func = crate::load_get_function("sorted_array1d", "has_duplicates").unwrap();
     let func = crate::cache_func::get_function_cached(
         "del_cudarc::sorted_array1d",
-        del_cudarc_kernels::get("sorted_array1d").unwrap(),
+        crate::kernels::get("sorted_array1d").unwrap(),
         "has_duplicates",
     )
     .unwrap();
@@ -56,7 +56,7 @@ pub fn unique(stream: cu::CUstream, idx2val: &CuVec<u32>, idx2jdx: &CuVec<u32>) 
     {
         let func = crate::cache_func::get_function_cached(
             "del_cudarc::sorted_array1d",
-            del_cudarc_kernels::get("sorted_array1d").unwrap(),
+            crate::kernels::get("sorted_array1d").unwrap(),
             "idx2isdiff",
         )
         .unwrap();

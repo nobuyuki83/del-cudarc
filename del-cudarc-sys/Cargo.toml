@@ -4,7 +4,6 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
-del-cudarc-kernels.workspace = true
 cudarc.workspace = true
 dashmap = "6.1.0"
 

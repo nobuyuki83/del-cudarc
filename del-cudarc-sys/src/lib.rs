@@ -5,6 +5,7 @@ pub mod array1d;
 pub mod cumsum;
 
 pub mod cache_func;
+pub mod kernels;
 pub mod offset_array;
 pub mod sort;
 pub mod sort_by_key_cub;
@@ -47,7 +48,7 @@ macro_rules! cuda_check {
 }
 
 pub fn load_get_function(file_name: &str, function_name: &str) -> Result<CUfunction, String> {
-    let fatbin = del_cudarc_kernels::get(file_name).ok_or("missing add.fatbin in kernels")?;
+    let fatbin = crate::kernels::get(file_name).ok_or("missing add.fatbin in kernels")?;
     let mut module: cu::CUmodule = std::ptr::null_mut();
     cuda_check!(cu::cuModuleLoadData(
         &mut module as *mut _,
