@@ -1,12 +1,12 @@
-use crate::{CuVec, cu};
+use crate::{CuVecMut, cu};
 
 /// Sort `keys` in the ascending order in place, and reorder `vals` in the same way.
 /// The sort is stable. To avoid the allocation at every call,
 /// use [`crate::sort_by_key_cub::sort_by_key_u64_u32`] instead.
 pub fn radix_sort_by_key_u64(
     stream: cu::CUstream,
-    keys: &CuVec<u64>,
-    vals: &CuVec<u32>,
+    keys: &CuVecMut<u64>,
+    vals: &CuVecMut<u32>,
 ) -> Result<(), String> {
     crate::sort_by_key_cub::sort_inplace(
         crate::sort_by_key_cub::sort_by_key_u64_u32,
@@ -18,8 +18,8 @@ pub fn radix_sort_by_key_u64(
 
 pub fn radix_sort_by_key_u64_u32(
     stream: cu::CUstream,
-    keys: &CuVec<u64>,
-    vals: &CuVec<u32>,
+    keys: &CuVecMut<u64>,
+    vals: &CuVecMut<u32>,
 ) -> Result<(), String> {
     radix_sort_by_key_u64(stream, keys, vals)
 }
@@ -59,8 +59,8 @@ fn test_u64() -> Result<(), String> {
         };
         {
             let stream = crate::create_stream_in_current_context().unwrap();
-            let keys_dev = CuVec::<u64>::from_slice(&keys).unwrap();
-            let vals_dev = CuVec::<u32>::from_slice(&vals).unwrap();
+            let keys_dev = CuVecMut::<u64>::from_slice(&keys).unwrap();
+            let vals_dev = CuVecMut::<u32>::from_slice(&vals).unwrap();
             radix_sort_by_key_u64_u32(stream, &keys_dev, &vals_dev).unwrap();
             let keys_out = keys_dev.copy_to_host().unwrap();
             let vals_out = vals_dev.copy_to_host().unwrap();

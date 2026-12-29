@@ -1,4 +1,4 @@
-use crate::{CuVec, cu};
+use crate::{CuVec, CuVecMut, cu};
 use std::ffi::{c_int, c_void};
 
 unsafe extern "C" {
@@ -15,7 +15,7 @@ unsafe extern "C" {
 /// exclusive scan using CUB
 /// `vout` does not need to be zeros
 #[allow(clippy::not_unsafe_ptr_arg_deref)]
-pub fn exclusive_scan(stream: cu::CUstream, vin: &CuVec<u32>, vout: &CuVec<u32>) {
+pub fn exclusive_scan(stream: cu::CUstream, vin: &CuVec<u32>, vout: &CuVecMut<u32>) {
     assert_eq!(vout.n, vin.n);
     let n = u32::try_from(vin.n).unwrap();
     if n == 0 {
@@ -36,7 +36,7 @@ pub fn exclusive_scan(stream: cu::CUstream, vin: &CuVec<u32>, vout: &CuVec<u32>)
     };
     let mut tmp_bytes = 0usize;
     call(0, &mut tmp_bytes); // get the size of the temporary memory
-    let tmp = CuVec::<u8>::with_capacity(tmp_bytes.max(1)).unwrap();
+    let tmp = CuVecMut::<u8>::with_capacity(tmp_bytes.max(1)).unwrap();
     call(tmp.dptr, &mut tmp_bytes);
     // "tmp" must be alive until the computation finishes
     crate::cuda_check!(cu::cuStreamSynchronize(stream)).unwrap();
@@ -64,8 +64,8 @@ fn test_exclusive_scan() {
             vin
         };
         let d_vin = CuVec::from_slice(&h_vin).unwrap();
-        let d_vout = CuVec::with_capacity(d_vin.n).unwrap();
-        let d_buff = CuVec::<u32>::with_capacity(1000).unwrap();
+        let d_vout = CuVecMut::with_capacity(d_vin.n).unwrap();
+        let d_buff = CuVecMut::<u32>::with_capacity(1000).unwrap();
         d_buff.set_zeros(stream).unwrap();
         exclusive_scan(stream, &d_vin, &d_vout);
         let h_vout = d_vout.copy_to_host().unwrap();
@@ -103,7 +103,7 @@ fn test_exclusive_scan() {
             })
             .collect();
         let d_vin = CuVec::from_slice(&h_vin).unwrap();
-        let d_vout = CuVec::<u32>::with_capacity(n).unwrap();
+        let d_vout = CuVecMut::<u32>::with_capacity(n).unwrap();
         exclusive_scan(stream, &d_vin, &d_vout);
         assert!(d_vout.copy_to_host().unwrap() == h_trg, "{n}");
         assert!(d_vin.copy_to_host().unwrap() == h_vin, "{n}");

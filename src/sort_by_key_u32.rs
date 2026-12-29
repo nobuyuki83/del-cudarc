@@ -1,12 +1,12 @@
-use crate::{CuVec, cu};
+use crate::{CuVecMut, cu};
 
 /// Sort `keys` in the ascending order in place, and reorder `vals` in the same way.
 /// The sort is stable. To avoid the allocation at every call,
 /// use [`crate::sort_by_key_cub::sort_by_key_u32_u32`] instead.
 pub fn radix_sort_by_key_u32(
     stream: cu::CUstream,
-    keys: &CuVec<u32>,
-    vals: &CuVec<u32>,
+    keys: &CuVecMut<u32>,
+    vals: &CuVecMut<u32>,
 ) -> Result<(), String> {
     crate::sort_by_key_cub::sort_inplace(
         crate::sort_by_key_cub::sort_by_key_u32_u32,
@@ -40,10 +40,10 @@ fn test_u32() -> Result<(), String> {
             vin
         };
         let idxin: Vec<u32> = (0u32..n as u32).collect::<Vec<_>>();
-        let idxin_dev = crate::CuVec::<u32>::from_slice(&idxin).unwrap();
+        let idxin_dev = crate::CuVecMut::<u32>::from_slice(&idxin).unwrap();
         // dbg!(dev.dtoh_sync_copy(&idxin_dev));
         // let mut idxout_dev = dev.alloc_zeros(idxin_dev.len())?;
-        let vio_dev = crate::CuVec::<u32>::from_slice(&vin).unwrap();
+        let vio_dev = crate::CuVecMut::<u32>::from_slice(&vin).unwrap();
         radix_sort_by_key_u32(stream, &vio_dev, &idxin_dev)?;
         let vout0 = {
             // naive cpu computation

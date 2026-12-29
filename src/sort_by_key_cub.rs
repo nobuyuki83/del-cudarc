@@ -2,7 +2,7 @@
 //! Compared to [`crate::sort_by_key_thrust`], this can sort by a part of the bits of the key,
 //! and can reuse the temporary memory. Both make the sort faster.
 
-use crate::{CuVec, cu};
+use crate::{CuVec, CuVecMut, cu};
 use std::ffi::{c_int, c_void};
 use std::ops::Range;
 
@@ -51,7 +51,7 @@ type FncSort<K> = unsafe extern "C" fn(
 /// It grows when necessary. Keep it to avoid the allocation at every sort.
 #[derive(Default)]
 pub struct Workspace {
-    buf: Option<CuVec<u8>>,
+    buf: Option<CuVecMut<u8>>,
 }
 
 impl Workspace {
@@ -66,7 +66,7 @@ impl Workspace {
             return Ok(buf.dptr);
         }
         self.buf = None; // free the old memory first
-        let buf = CuVec::<u8>::with_capacity(num_byte.max(1))?;
+        let buf = CuVecMut::<u8>::with_capacity(num_byte.max(1))?;
         let dptr = buf.dptr;
         self.buf = Some(buf);
         Ok(dptr)
@@ -78,9 +78,9 @@ fn sort<K>(
     fnc: FncSort<K>,
     stream: cu::CUstream,
     keys_in: &CuVec<K>,
-    keys_out: &CuVec<K>,
+    keys_out: &CuVecMut<K>,
     vals_in: &CuVec<u32>,
-    vals_out: &CuVec<u32>,
+    vals_out: &CuVecMut<u32>,
     bits: Range<u32>,
     workspace: &mut Workspace,
 ) -> Result<(), String> {
@@ -136,9 +136,9 @@ fn sort<K>(
 pub fn sort_by_key_u64_u32(
     stream: cu::CUstream,
     keys_in: &CuVec<u64>,
-    keys_out: &CuVec<u64>,
+    keys_out: &CuVecMut<u64>,
     vals_in: &CuVec<u32>,
-    vals_out: &CuVec<u32>,
+    vals_out: &CuVecMut<u32>,
     bits: Range<u32>,
     workspace: &mut Workspace,
 ) -> Result<(), String> {
@@ -158,9 +158,9 @@ pub fn sort_by_key_u64_u32(
 pub fn sort_by_key_u32_u32(
     stream: cu::CUstream,
     keys_in: &CuVec<u32>,
-    keys_out: &CuVec<u32>,
+    keys_out: &CuVecMut<u32>,
     vals_in: &CuVec<u32>,
-    vals_out: &CuVec<u32>,
+    vals_out: &CuVecMut<u32>,
     bits: Range<u32>,
     workspace: &mut Workspace,
 ) -> Result<(), String> {
@@ -179,9 +179,9 @@ pub fn sort_by_key_u32_u32(
 type FncSortSafe<K> = fn(
     cu::CUstream,
     &CuVec<K>,
-    &CuVec<K>,
+    &CuVecMut<K>,
     &CuVec<u32>,
-    &CuVec<u32>,
+    &CuVecMut<u32>,
     Range<u32>,
     &mut Workspace,
 ) -> Result<(), String>;
@@ -190,12 +190,12 @@ type FncSortSafe<K> = fn(
 pub(crate) fn sort_inplace<K>(
     fnc: FncSortSafe<K>,
     stream: cu::CUstream,
-    keys: &CuVec<K>,
-    vals: &CuVec<u32>,
+    keys: &CuVecMut<K>,
+    vals: &CuVecMut<u32>,
 ) -> Result<(), String> {
     let n = keys.n;
-    let keys_out = CuVec::<K>::with_capacity(n)?;
-    let vals_out = CuVec::<u32>::with_capacity(n)?;
+    let keys_out = CuVecMut::<K>::with_capacity(n)?;
+    let vals_out = CuVecMut::<u32>::with_capacity(n)?;
     let bits = 0..8 * size_of::<K>() as u32;
     let mut ws = Workspace::new();
     fnc(stream, keys, &keys_out, vals, &vals_out, bits, &mut ws)?;
@@ -222,8 +222,8 @@ mod tests {
         let vals: Vec<u32> = (0..n as u32).collect();
         let keys_in = CuVec::<K>::from_slice(keys).unwrap();
         let vals_in = CuVec::<u32>::from_slice(&vals).unwrap();
-        let keys_out = CuVec::<K>::with_capacity(n).unwrap();
-        let vals_out = CuVec::<u32>::with_capacity(n).unwrap();
+        let keys_out = CuVecMut::<K>::with_capacity(n).unwrap();
+        let vals_out = CuVecMut::<u32>::with_capacity(n).unwrap();
         fnc(
             stream,
             &keys_in,
@@ -287,9 +287,9 @@ mod tests {
             let mut ws = Workspace::new();
             let k = CuVec::<u32>::from_slice(&[2, 1]).unwrap();
             let v = CuVec::<u32>::from_slice(&[0, 1]).unwrap();
-            let o = CuVec::<u32>::with_capacity(2).unwrap();
-            let p = CuVec::<u32>::with_capacity(2).unwrap();
-            let short = CuVec::<u32>::with_capacity(1).unwrap();
+            let o = CuVecMut::<u32>::with_capacity(2).unwrap();
+            let p = CuVecMut::<u32>::with_capacity(2).unwrap();
+            let short = CuVecMut::<u32>::with_capacity(1).unwrap();
             assert!(sort_by_key_u32_u32(stream, &k, &o, &v, &p, 0..33, &mut ws).is_err());
             assert!(sort_by_key_u32_u32(stream, &k, &o, &v, &short, 0..32, &mut ws).is_err());
         }

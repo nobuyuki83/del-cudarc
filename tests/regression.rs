@@ -1,4 +1,4 @@
-use del_cudarc::{Builder, CuVec, cu, cuda_check};
+use del_cudarc::{Builder, CuVec, CuVecMut, cu, cuda_check};
 
 fn with_stream(f: impl FnOnce(cu::CUstream)) {
     let (dev, _ctx) = del_cudarc::init_cuda_and_make_context(0).unwrap();
@@ -41,7 +41,7 @@ fn last_returns_element_type() {
         assert_eq!(v.last().unwrap(), -2.5);
         let v = CuVec::from_slice(&[1u8, 200]).unwrap();
         assert_eq!(v.last().unwrap(), 200);
-        assert!(CuVec::<u32>::with_capacity(0).unwrap().last().is_err());
+        assert!(CuVecMut::<u32>::with_capacity(0).unwrap().last().is_err());
     });
 }
 
@@ -49,10 +49,10 @@ fn last_returns_element_type() {
 fn empty_array() {
     use del_cudarc::*;
     with_stream(|s| {
-        let e = CuVec::<u32>::from_slice(&[]).unwrap();
-        let e1 = CuVec::<u32>::alloc_zeros(0, s).unwrap();
-        let e64 = CuVec::<u64>::with_capacity(0).unwrap();
-        let ef = CuVec::<f32>::with_capacity(0).unwrap();
+        let e = CuVecMut::<u32>::from_slice(&[]).unwrap();
+        let e1 = CuVecMut::<u32>::alloc_zeros(0, s).unwrap();
+        let e64 = CuVecMut::<u64>::with_capacity(0).unwrap();
+        let ef = CuVecMut::<f32>::with_capacity(0).unwrap();
         assert!(e.copy_to_host().unwrap().is_empty());
         memset_zeros_32(e.dptr, 0, s).unwrap();
         memcpy_d2d_32(e.dptr, e1.dptr, 0, s).unwrap();
@@ -75,7 +75,7 @@ fn empty_array() {
         let offset = CuVec::from_slice(&[0u32]).unwrap();
         offset_array::sort(s, &offset, &e);
         // no element in all the groups
-        let offset = CuVec::from_slice(&[9u32; 4]).unwrap();
+        let offset = CuVecMut::from_slice(&[9u32; 4]).unwrap();
         offset_array::inverse_map(s, &e, &offset);
         assert_eq!(offset.copy_to_host().unwrap(), [0; 4]);
     });
@@ -93,6 +93,6 @@ fn compaction() {
         };
         assert_eq!(run(&[1, 0, 1, 0], &val), [7, 8, 11, 12]);
         assert!(run(&[0, 0, 0, 0], &val).is_empty()); // nothing is flagged
-        assert!(run(&[0], &CuVec::with_capacity(0).unwrap()).is_empty()); // no input
+        assert!(run(&[0], &CuVecMut::with_capacity(0).unwrap()).is_empty()); // no input
     });
 }

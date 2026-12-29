@@ -89,6 +89,9 @@ pub fn init_cuda_and_make_context(device_id: i32) -> Result<(cu::CUdevice, cu::C
     Ok((dev, ctx))
 }
 
+/// Read-only device array. A function takes `&CuVec` for the array it does not change,
+/// and [`&CuVecMut`](CuVecMut) for the array it writes.
+///
 /// do not implement "Copy" trait.
 pub struct CuVec<T> {
     pub dptr: cu::CUdeviceptr,
@@ -107,19 +110,8 @@ impl<T> CuVec<T> {
         }
     }
 
-    /// If `n` is zero, no memory is allocated and `dptr` is null
-    pub fn with_capacity(n: usize) -> Result<Self, String> {
-        let dptr = malloc_device::<T>(n)?;
-        Ok(Self {
-            dptr,
-            n,
-            is_free_at_drop: true,
-            phantom: PhantomData,
-        })
-    }
-
     pub fn from_slice(s: &[T]) -> Result<Self, String> {
-        let a = Self::with_capacity(s.len())?;
+        let a = CuVecMut::<T>::with_capacity(s.len())?;
         let bytes = size_of_val(s);
         if bytes > 0 {
             cuda_check!(cu::cuMemcpyHtoD_v2(
@@ -128,13 +120,7 @@ impl<T> CuVec<T> {
                 bytes,
             ))?;
         }
-        Ok(a)
-    }
-
-    pub fn alloc_zeros(n: usize, stream: cu::CUstream) -> Result<Self, String> {
-        let a = CuVec::<T>::with_capacity(n)?;
-        a.set_zeros(stream)?;
-        Ok(a)
+        Ok(a.into())
     }
 
     pub fn from_dptr(dptr: cu::CUdeviceptr, n: usize) -> Self {
@@ -144,21 +130,6 @@ impl<T> CuVec<T> {
             is_free_at_drop: false,
             phantom: PhantomData,
         }
-    }
-
-    #[allow(clippy::not_unsafe_ptr_arg_deref)]
-    pub fn set_zeros(&self, stream: cu::CUstream) -> Result<(), String> {
-        if self.n * size_of::<T>() == 0 {
-            return Ok(());
-        }
-        cuda_check!(cu::cuMemsetD8Async(
-            self.dptr,
-            0u8,
-            self.n * size_of::<T>(),
-            stream
-        ))?;
-        cuda_check!(cu::cuStreamSynchronize(stream))?;
-        Ok(())
     }
 
     pub fn copy_to_host(&self) -> Result<Vec<T>, String>
@@ -194,6 +165,67 @@ impl<T> CuVec<T> {
             size_of::<T>(),
         ))?;
         Ok(unsafe { last.assume_init() })
+    }
+}
+
+/// Writable device array. `&CuVecMut<T>` coerces to `&CuVec<T>`, and `CuVecMut<T>` is converted to
+/// `CuVec<T>` with `into()`. There is no conversion in the opposite direction.
+///
+/// This only shows the intention in the signature. Unlike `&mut`, writing needs only a shared reference,
+/// so it is not detected when the same array is passed as both the input and the output.
+pub struct CuVecMut<T>(CuVec<T>);
+
+impl<T> std::ops::Deref for CuVecMut<T> {
+    type Target = CuVec<T>;
+    fn deref(&self) -> &CuVec<T> {
+        &self.0
+    }
+}
+
+impl<T> From<CuVecMut<T>> for CuVec<T> {
+    fn from(v: CuVecMut<T>) -> Self {
+        v.0
+    }
+}
+
+impl<T> CuVecMut<T> {
+    pub fn new(dptr: cu::CUdeviceptr, n: usize, is_free_at_drop: bool) -> Self {
+        Self(CuVec::new(dptr, n, is_free_at_drop))
+    }
+
+    /// If `n` is zero, no memory is allocated and `dptr` is null
+    pub fn with_capacity(n: usize) -> Result<Self, String> {
+        let dptr = malloc_device::<T>(n)?;
+        Ok(Self(CuVec::new(dptr, n, true)))
+    }
+
+    pub fn from_slice(s: &[T]) -> Result<Self, String> {
+        CuVec::from_slice(s).map(Self)
+    }
+
+    pub fn from_dptr(dptr: cu::CUdeviceptr, n: usize) -> Self {
+        Self(CuVec::from_dptr(dptr, n))
+    }
+
+    pub fn alloc_zeros(n: usize, stream: cu::CUstream) -> Result<Self, String> {
+        let a = Self::with_capacity(n)?;
+        a.set_zeros(stream)?;
+        Ok(a)
+    }
+
+    #[allow(clippy::not_unsafe_ptr_arg_deref)]
+    pub fn set_zeros(&self, stream: cu::CUstream) -> Result<(), String> {
+        if self.n * size_of::<T>() == 0 {
+            return Ok(());
+        }
+        cuda_check!(cu::cuMemsetD8Async(
+            self.dptr,
+            0u8,
+            self.n * size_of::<T>(),
+            stream
+        ))?;
+        cuda_check!(cu::cuStreamSynchronize(stream))?;
+        Ok(())
     }
 }
 
@@ -393,7 +425,7 @@ pub fn get_ptx_compiler_version() -> (i32, i32, i32) {
     let stream = crate::create_stream_in_current_context().unwrap();
     let a = {
         let func = load_get_function("util", "get_version").unwrap();
-        let a = CuVec::<i32>::with_capacity(3).unwrap();
+        let a = CuVecMut::<i32>::with_capacity(3).unwrap();
         let mut builder = crate::Builder::new(stream);
         builder.arg_dptr(a.dptr);
         builder

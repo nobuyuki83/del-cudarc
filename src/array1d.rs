@@ -1,6 +1,6 @@
-use crate::{CuVec, LaunchConfig, cu, cuda_check};
+use crate::{CuVec, CuVecMut, LaunchConfig, cu, cuda_check};
 
-pub fn set_consecutive_sequence(stream: cu::CUstream, din: &CuVec<u32>) {
+pub fn set_consecutive_sequence(stream: cu::CUstream, din: &CuVecMut<u32>) {
     let func = crate::cache_func::get_function_cached(
         "del_cudarc::array1d",
         crate::kernels::get("array1d").unwrap(),
@@ -23,7 +23,7 @@ fn test_set_consecutive_sequence() {
     crate::cache_func::clear();
     let (dev, _ctx) = crate::init_cuda_and_make_context(0).unwrap();
     {
-        let din: CuVec<u32> = CuVec::with_capacity(1025).unwrap();
+        let din: CuVecMut<u32> = CuVecMut::with_capacity(1025).unwrap();
         let stream = crate::create_stream_in_current_context().unwrap();
         set_consecutive_sequence(stream, &din);
         {
@@ -37,7 +37,7 @@ fn test_set_consecutive_sequence() {
     cuda_check!(cu::cuDevicePrimaryCtxRelease_v2(dev)).unwrap();
 }
 
-pub fn shift_array_right(stream: cu::CUstream, din: &CuVec<u32>) -> CuVec<u32> {
+pub fn shift_array_right(stream: cu::CUstream, din: &CuVec<u32>) -> CuVecMut<u32> {
     //let func = crate::load_get_function("array1d", "shift_array_right").unwrap();
     let func = crate::cache_func::get_function_cached(
         "del_cudarc::array1d",
@@ -45,7 +45,7 @@ pub fn shift_array_right(stream: cu::CUstream, din: &CuVec<u32>) -> CuVec<u32> {
         "shift_array_right",
     )
     .unwrap();
-    let dout: CuVec<u32> = CuVec::with_capacity(din.n).unwrap();
+    let dout: CuVecMut<u32> = CuVecMut::with_capacity(din.n).unwrap();
     {
         let mut builder = crate::Builder::new(stream);
         builder.arg_u32(din.n as u32);
@@ -71,7 +71,7 @@ fn test_shift_right() {
     {
         let n = 257;
         let vin = (1..n).map(|v| v as u32).collect::<Vec<u32>>();
-        let din: CuVec<u32> = CuVec::from_slice(&vin).unwrap();
+        let din: CuVecMut<u32> = CuVecMut::from_slice(&vin).unwrap();
         let stream = crate::create_stream_in_current_context().unwrap();
         set_consecutive_sequence(stream, &din);
         {
@@ -86,7 +86,7 @@ fn test_shift_right() {
 
 pub fn permute(
     stream: cu::CUstream,
-    new2data: &CuVec<u32>,
+    new2data: &CuVecMut<u32>,
     new2old: &CuVec<u32>,
     old2data: &CuVec<u32>,
 ) {
@@ -119,7 +119,7 @@ fn test_permute() {
     {
         let old2data = CuVec::from_slice(&[15u32, 13, 11, 14, 12]).unwrap();
         let new2old = CuVec::from_slice(&[4u32, 2, 0, 1, 3]).unwrap();
-        let new2data = CuVec::<u32>::with_capacity(old2data.n).unwrap();
+        let new2data = CuVecMut::<u32>::with_capacity(old2data.n).unwrap();
         permute(stream, &new2data, &new2old, &old2data);
         dbg!(new2data.copy_to_host().unwrap());
     }
@@ -127,7 +127,7 @@ fn test_permute() {
     cuda_check!(cu::cuDevicePrimaryCtxRelease_v2(dev)).unwrap();
 }
 
-pub fn sort_u64_inplace(stream: cu::CUstream, vals: &CuVec<u64>) {
+pub fn sort_u64_inplace(stream: cu::CUstream, vals: &CuVecMut<u64>) {
     crate::sort::sort_u64_inplace(stream, vals);
 }
 
@@ -137,7 +137,7 @@ fn test_sort_u64_inplace() {
     let (dev, _ctx) = crate::init_cuda_and_make_context(0).unwrap();
     {
         let stream = crate::create_stream_in_current_context().unwrap();
-        let vals_gpu = CuVec::from_slice(&[3u64, 1, 5, 4, 100, 53, 3]).unwrap();
+        let vals_gpu = CuVecMut::from_slice(&[3u64, 1, 5, 4, 100, 53, 3]).unwrap();
         sort_u64_inplace(stream, &vals_gpu);
         let vals_cpu = vals_gpu.copy_to_host().unwrap();
         assert_eq!(vals_cpu, [1, 3, 3, 4, 5, 53, 100]);
@@ -146,7 +146,7 @@ fn test_sort_u64_inplace() {
     cuda_check!(cu::cuDevicePrimaryCtxRelease_v2(dev)).unwrap();
 }
 
-pub fn fill_f32(stream: cu::CUstream, elem2val: &CuVec<f32>, val: f32) {
+pub fn fill_f32(stream: cu::CUstream, elem2val: &CuVecMut<f32>, val: f32) {
     let num_elem = elem2val.n;
     let func = crate::cache_func::get_function_cached(
         "del_cudarc::array1d",
@@ -171,13 +171,13 @@ pub fn compaction_u32(
     idx2flag: &CuVec<u32>,
     num_dim: usize,
     idx2val: &CuVec<u32>,
-) -> CuVec<u32> {
+) -> CuVecMut<u32> {
     let num_idx = idx2flag.n - 1; // because of the prefix_sum, `idx2flag` should have one additional element at the end
     assert_eq!(idx2val.n, num_idx * num_dim);
-    let idx2jdx = CuVec::<u32>::alloc_zeros(num_idx + 1, stream).unwrap();
+    let idx2jdx = CuVecMut::<u32>::alloc_zeros(num_idx + 1, stream).unwrap();
     crate::cumsum::exclusive_scan(stream, idx2flag, &idx2jdx);
     let num_jdx = idx2jdx.last().unwrap();
-    let jdx2val = CuVec::<u32>::alloc_zeros(num_jdx as usize * num_dim, stream).unwrap();
+    let jdx2val = CuVecMut::<u32>::alloc_zeros(num_jdx as usize * num_dim, stream).unwrap();
     let func = crate::cache_func::get_function_cached(
         "del_cudarc::array1d",
         crate::kernels::get("array1d").unwrap(),

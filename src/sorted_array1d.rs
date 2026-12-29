@@ -1,4 +1,4 @@
-use crate::{CuVec, LaunchConfig, cu};
+use crate::{CuVec, CuVecMut, LaunchConfig, cu};
 
 #[cfg(test)]
 use crate::cuda_check;
@@ -11,7 +11,7 @@ pub fn has_duplicates(stream: cu::CUstream, vals: &CuVec<u32>) -> bool {
         "has_duplicates",
     )
     .unwrap();
-    let is_duplicate = CuVec::<u32>::with_capacity(1).unwrap();
+    let is_duplicate = CuVecMut::<u32>::with_capacity(1).unwrap();
     is_duplicate.set_zeros(stream).unwrap();
     let cfg = LaunchConfig {
         grid_dim: (4, 1, 1),
@@ -46,13 +46,13 @@ fn test_has_duplicate() {
     cuda_check!(cu::cuDevicePrimaryCtxRelease_v2(dev)).unwrap();
 }
 
-pub fn unique(stream: cu::CUstream, idx2val: &CuVec<u32>, idx2jdx: &CuVec<u32>) {
+pub fn unique(stream: cu::CUstream, idx2val: &CuVec<u32>, idx2jdx: &CuVecMut<u32>) {
     let num_idx = idx2val.n;
     assert_eq!(idx2jdx.n, num_idx);
     if num_idx == 0 {
         return;
     }
-    let idx2isdiff = CuVec::<u32>::with_capacity(num_idx).unwrap();
+    let idx2isdiff = CuVecMut::<u32>::with_capacity(num_idx).unwrap();
     {
         let func = crate::cache_func::get_function_cached(
             "del_cudarc::sorted_array1d",
@@ -82,7 +82,7 @@ fn test_unique() {
     let stream = crate::create_stream_in_current_context().unwrap();
     {
         let idx2val = CuVec::from_slice(&[1u32, 2, 3, 5, 5, 6]).unwrap();
-        let idx2jdx = CuVec::<u32>::with_capacity(idx2val.n).unwrap();
+        let idx2jdx = CuVecMut::<u32>::with_capacity(idx2val.n).unwrap();
         crate::sorted_array1d::unique(stream, &idx2val, &idx2jdx);
         assert_eq!(idx2jdx.copy_to_host().unwrap(), vec!(0, 1, 2, 3, 3, 4));
     }

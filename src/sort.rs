@@ -1,10 +1,10 @@
-use crate::{CuVec, cu};
+use crate::{CuVecMut, cu};
 
 unsafe extern "C" {
     pub fn thrust_sort_u64_inplace(d_data: *mut u64, n: u32, stream: *mut std::ffi::c_void);
 }
 
-pub fn sort_u64_inplace(stream: cu::CUstream, vals: &CuVec<u64>) {
+pub fn sort_u64_inplace(stream: cu::CUstream, vals: &CuVecMut<u64>) {
     if vals.n == 0 {
         return;
     }
@@ -36,7 +36,7 @@ fn test_sort_u64_inplace() {
         let mut vals_cpu = vals.clone();
         vals_cpu.sort();
         let stream = crate::create_stream_in_current_context().unwrap();
-        let vals_dev = CuVec::<u64>::from_slice(&vals).unwrap();
+        let vals_dev = CuVecMut::<u64>::from_slice(&vals).unwrap();
         sort_u64_inplace(stream, &vals_dev);
         let vals_out = vals_dev.copy_to_host().unwrap();
         vals_out

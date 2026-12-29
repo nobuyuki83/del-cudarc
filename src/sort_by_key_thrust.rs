@@ -1,4 +1,4 @@
-use crate::{CuVec, cu};
+use crate::{CuVecMut, cu};
 
 unsafe extern "C" {
     pub fn thrust_sort_by_key_u64_u32(
@@ -11,8 +11,8 @@ unsafe extern "C" {
 
 pub fn sort_u64_by_u32_key(
     stream: cu::CUstream,
-    keys: &CuVec<u64>,
-    vals: &CuVec<u32>,
+    keys: &CuVecMut<u64>,
+    vals: &CuVecMut<u32>,
 ) -> Result<(), String> {
     if keys.n == 0 {
         return Ok(());
@@ -30,8 +30,8 @@ pub fn sort_u64_by_u32_key(
 
 pub fn sort_u32_by_u32_key(
     stream: cu::CUstream,
-    keys: &CuVec<u32>,
-    vals: &CuVec<u32>,
+    keys: &CuVecMut<u32>,
+    vals: &CuVecMut<u32>,
 ) -> Result<(), String> {
     crate::sort_by_key_u32::radix_sort_by_key_u32(stream, keys, vals)
 }
@@ -60,8 +60,8 @@ fn test_sort_u64_by_u32_key() -> Result<(), String> {
             v
         };
         let stream = crate::create_stream_in_current_context().unwrap();
-        let keys_dev = CuVec::<u64>::from_slice(&keys).unwrap();
-        let vals_dev = CuVec::<u32>::from_slice(&vals).unwrap();
+        let keys_dev = CuVecMut::<u64>::from_slice(&keys).unwrap();
+        let vals_dev = CuVecMut::<u32>::from_slice(&vals).unwrap();
         sort_u64_by_u32_key(stream, &keys_dev, &vals_dev).unwrap();
         let keys_out = keys_dev.copy_to_host().unwrap();
         let vals_out = vals_dev.copy_to_host().unwrap();
@@ -102,8 +102,8 @@ fn test_sort_u32_by_u32_key() -> Result<(), String> {
             v
         };
         let stream = crate::create_stream_in_current_context().unwrap();
-        let keys_dev = CuVec::<u32>::from_slice(&keys).unwrap();
-        let vals_dev = CuVec::<u32>::from_slice(&vals).unwrap();
+        let keys_dev = CuVecMut::<u32>::from_slice(&keys).unwrap();
+        let vals_dev = CuVecMut::<u32>::from_slice(&vals).unwrap();
         sort_u32_by_u32_key(stream, &keys_dev, &vals_dev).unwrap();
         let keys_out = keys_dev.copy_to_host().unwrap();
         let vals_out = vals_dev.copy_to_host().unwrap();

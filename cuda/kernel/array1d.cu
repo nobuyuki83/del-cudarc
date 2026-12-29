@@ -16,7 +16,7 @@ void set_consecutive_sequence(
 extern "C" __global__
 void shift_array_right(
     uint32_t n,
-    uint32_t* din,
+    const uint32_t* din,
     uint32_t* dout
 )
 {
