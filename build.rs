@@ -38,7 +38,7 @@ fn spawn_host_lib(cuda_path: &Path, cuda_dir: &Path, out_dir: &Path) -> Child {
     let lib_name = if cfg!(target_os = "windows") {
         "del-cudarc-thrust.lib"
     } else {
-        "del-cudarc-thrust.a"
+        "libdel-cudarc-thrust.a"
     };
     let mut cmd = nvcc_command(cuda_path);
     cmd.arg("-std=c++17");
@@ -123,6 +123,10 @@ fn main() {
 
     println!("cargo:rustc-link-search=native={}", out_dir.display());
     println!("cargo:rustc-link-lib=static=del-cudarc-thrust");
+    if cfg!(target_os = "linux") {
+        // Thrust and CUB need the C++ standard library, which rustc does not link by default
+        println!("cargo:rustc-link-lib=dylib=stdc++");
+    }
 
     let cuda_lib = if cfg!(target_os = "windows") {
         cuda_path.join("lib").join("x64")
