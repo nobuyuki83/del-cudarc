@@ -36,9 +36,9 @@ fn nvcc_command(cuda_path: &Path) -> Command {
 /// "cuda/host": host functions calling Thrust and CUB. They are compiled into a static library
 fn spawn_host_lib(cuda_path: &Path, cuda_dir: &Path, out_dir: &Path) -> Child {
     let lib_name = if cfg!(target_os = "windows") {
-        "del-cudarc-sys-thrust.lib"
+        "del-cudarc-thrust.lib"
     } else {
-        "del-cudarc-sys-thrust.a"
+        "del-cudarc-thrust.a"
     };
     let mut cmd = nvcc_command(cuda_path);
     cmd.arg("-std=c++17");
@@ -122,7 +122,7 @@ fn main() {
     }
 
     println!("cargo:rustc-link-search=native={}", out_dir.display());
-    println!("cargo:rustc-link-lib=static=del-cudarc-sys-thrust");
+    println!("cargo:rustc-link-lib=static=del-cudarc-thrust");
 
     let cuda_lib = if cfg!(target_os = "windows") {
         cuda_path.join("lib").join("x64")

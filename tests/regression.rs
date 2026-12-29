@@ -1,8 +1,8 @@
-use del_cudarc_sys::{Builder, CuVec, cu, cuda_check};
+use del_cudarc::{Builder, CuVec, cu, cuda_check};
 
 fn with_stream(f: impl FnOnce(cu::CUstream)) {
-    let (dev, _ctx) = del_cudarc_sys::init_cuda_and_make_context(0).unwrap();
-    let stream = del_cudarc_sys::create_stream_in_current_context().unwrap();
+    let (dev, _ctx) = del_cudarc::init_cuda_and_make_context(0).unwrap();
+    let stream = del_cudarc::create_stream_in_current_context().unwrap();
     f(stream);
     cuda_check!(cu::cuStreamDestroy_v2(stream)).unwrap();
     cuda_check!(cu::cuDevicePrimaryCtxRelease_v2(dev)).unwrap();
@@ -47,7 +47,7 @@ fn last_returns_element_type() {
 
 #[test]
 fn empty_array() {
-    use del_cudarc_sys::*;
+    use del_cudarc::*;
     with_stream(|s| {
         let e = CuVec::<u32>::from_slice(&[]).unwrap();
         let e1 = CuVec::<u32>::alloc_zeros(0, s).unwrap();
@@ -87,7 +87,7 @@ fn compaction() {
         let val = CuVec::from_slice(&[7u32, 8, 9, 10, 11, 12]).unwrap();
         let run = |flag: &[u32], val: &CuVec<u32>| {
             let flag = CuVec::from_slice(flag).unwrap();
-            del_cudarc_sys::array1d::compaction_u32(s, &flag, 2, val)
+            del_cudarc::array1d::compaction_u32(s, &flag, 2, val)
                 .copy_to_host()
                 .unwrap()
         };

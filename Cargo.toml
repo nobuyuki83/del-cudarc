@@ -1,27 +1,17 @@
-[workspace]
-members = [
-    "del-cudarc-sys",
-]
-resolver = "2"
-
-[workspace.package]
+[package]
+name = "del-cudarc"
 description = "utility funcs for cudarc"
-version = "0.1.2"
+version = "0.2.0"
 edition = "2024"
 license = "MIT"
+repository = "https://github.com/nobuyuki83/del-cudarc"
+include = ["src/**", "cuda/**", "tests/**", "build.rs", "README.md"]
 
-[workspace.dependencies]
+[dependencies]
+dashmap = "6.1.0"
+# this version comes from candle library
+cudarc = { version = "=0.16.2", features = ["std", "driver", "nvrtc", "cuda-version-from-build-system", "dynamic-linking"], default-features = false }
+
+[dev-dependencies]
 rand = "0.10.3"
 rand_chacha = "0.10.0"
-
-##################
-# for develop/push
-# internal
-del-cudarc-sys = { path = "del-cudarc-sys" }
-# this version comes from candle library
-cudarc = { version = "=0.16.2", features = ["std", "driver", "nvrtc", "cuda-version-from-build-system", "dynamic-linking"], default-features = false}
-
-############
-# for deploy
-# for deploy ( this version is constrained by the candle 0.8.2)
-# cudarc = { version = "=0.12.1", features = ["std", "driver", "nvrtc", "cuda-version-from-build-system", "dynamic-linking"], default-features = false}

@@ -31,7 +31,7 @@ macro_rules! cuda_check {
 }
  */
 
-/// put "use del_cudarc_sys::cu" before using this macro
+/// put "use del_cudarc::cu" before using this macro
 #[macro_export]
 macro_rules! cuda_check {
     ($e:expr) => {{
